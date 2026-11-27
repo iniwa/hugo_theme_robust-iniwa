@@ -158,7 +158,7 @@ Hugo 0.146+ の lookup 構造に合わせ、通常のレイアウトは `layouts
 | 種別 | ファイル | 内容 |
 |:---|:---|:---|
 | `[mod]` | `layouts/baseof.html` | Hugo 0.146+ のルート layout 構造へ移行。サイドバー構成を全面差替（archives / categories / latests / memos）、`data-theme` 属性、分割 CSS source を1本へ配信、スクロール連動ヘッダー JS、Umami 連携、フッターに Notice/Privacy リンク追加。ルート `<html lang="{{ .Site.Language.Locale }}">`、charset の保持位置を baseof.html に統一。author / archives / tags / categories / latests / memos の6 partial を `partialCached` で出力。Google Fonts は設定時だけ読み込み、未設定時は system font。ヘッダーロゴのリンクに `h-logo` class を付与し `logofontfamily` を適用可能に。highlight.js / `custom.css` / `Site.Copyright` 周りのデッドコードを削除。home のみ `website_json_ld.html`（WebSite JSON-LD）を `<head>` に出力。canonical を block 化して一覧ページ固有の URL に対応 |
-| `[mod]` | `layouts/list.html` | Hugo 0.146+ の現行 `pagination.html` partial へ切替、`_partials/thumbnail.html` 経由のサムネイル解決、Date / Lastmod の `datetime` Format を `2006-01-02T15:04:05Z07:00` に統一、Lastmod 表示追加、日付・更新・セクションのアイコンをローカル SVG 化、DRAFT 色を共通 class 化、c6 グリッド化。canonical と一覧本体で同じ `list-paginator.html` を使い、2ページ目以降も自身の URL を出力 |
+| `[mod]` | `layouts/list.html` | Hugo 0.146+ の現行 `pagination.html` partial へ切替、`_partials/thumbnail.html` 経由のサムネイル解決、Date / Lastmod の `datetime` Format を `2006-01-02T15:04:05Z07:00` に統一、Lastmod 表示追加、日付・更新・セクションのアイコンをローカル SVG 化、DRAFT 色を共通 class 化、c6 グリッド化。canonical と一覧本体で同じ `list-paginator.html` を使い、2ページ目以降も自身の URL を出力. The pagination landmark uses a localized accessible name. |
 | `[mod]` | `layouts/summary.html` | `_partials/thumbnail.html` 経由のサムネイル解決、Date / Lastmod の `datetime` Format を `2006-01-02T15:04:05Z07:00` に統一、日付・更新アイコンをローカル SVG 化、DRAFT 色を共通 class 化、シェアボタンを記事下部のみに整理、空の `with .Section` ブロックを削除、記事フッターのタクソノミーリンクを `GetTerms`/Page object ベースに統一 |
 | `[mod]` | `layouts/li_sm.html` | `_partials/thumbnail.html` 経由のサムネイル解決、Date の `datetime` Format を `2006-01-02T15:04:05Z07:00` に修正、日付・セクションのアイコンをローカル SVG 化、DRAFT 色を共通 class 化 |
 | `[mod]` | `layouts/taxonomy.html` | `terms.html` を Hugo 0.146+ の taxonomy page layout へ移行（`term.html` は作成しない）。タクソノミー見出しリンクを `BaseURL` の文字列連結から `Data.Terms.Alphabetical` の Page object ベースへ変更 |
@@ -185,6 +185,7 @@ Hugo 0.146+ の lookup 構造に合わせ、通常のレイアウトは `layouts
 | `[new]` | `layouts/_partials/icon.html` | Font Awesome Free 6.7.2 の使用アイコンをインライン SVG として提供し、外部 CDN・SRI 管理を不要化。SVG アイコンは Fonticons, Inc. による CC BY 4.0（[公式ソース](https://github.com/FortAwesome/Font-Awesome/tree/6.7.2/svgs)、[ライセンス](https://fontawesome.com/license/free)）。path data と viewBox は未変更で、インライン Hugo template 用に wrapper、class、fill、アクセシビリティ属性を変更 |
 | `[new]` | `layouts/_partials/website_json_ld.html` | home のみ `WebSite` JSON-LD（`@context`/`@type`/`name`/`url`/`description`）を出力。`SearchAction` は含めない |
 | `[new]` | `layouts/_partials/breadcrumb_json_ld.html` | single のみ `BreadcrumbList` JSON-LD を出力。`.Ancestors.Reverse`（Home→親の順）に現ページを加えて `position` 1..N を採番し、`name` は `LinkTitle`（未設定なら `Title`）、`item` は `Permalink` |
+| `[new]` | `i18n/en.toml` / `i18n/ja.toml` | English and Japanese pagination landmark names. |
 | `[new]` | `layouts/_shortcodes/accordion.html` | `<details>` ベースの折りたたみ |
 | `[new]` | `layouts/_shortcodes/img-view.html` | 画像をグリッドで並べる。WebP 自動生成・列数指定対応 |
 | `[mod]` | `layouts/_shortcodes/img-view.html` | 通常画像 / WebP、実寸、列数、リンク動作を維持し、`loading="lazy" decoding="async"` を追加。未使用だったモバイル用の2種類の派生画像生成を削除 |
@@ -203,7 +204,7 @@ Hugo 0.146+ の lookup 構造に合わせ、通常のレイアウトは `layouts
 | `[new]` | `assets/css/variables.css` | 色・サイズの CSS 変数。variant ごとの WCAG AA 対応色と広告枠の最小高さ (`--ad-slot-min-height`) もここ |
 | `[new]` | `assets/css/layout.css` | レイアウト・ヘッダー・サイドバー・フッター、`:focus-visible`、DRAFT、広告枠 `.ad-slot` の幅100%・最小高さ |
 | `[new]` | `assets/css/content.css` | 記事本文の見出し・テーブル、および本文リンクだけの下線 |
-| `[new]` | `assets/css/pagination.css` | ページネーション |
+| `[new]` | `assets/css/pagination.css` | Shared pagination styles with 6px vertical link padding. |
 | `[new]` | `assets/css/grid.css` | `img-view` のグリッド |
 | `[new]` | `assets/css/tip.css` | `tip` ショートコード用ツールチップ。表示状態は JavaScript の `.show` class に一本化 |
 | `[new]` | `assets/css/memos-style.css` | Memos サイドバー用 |

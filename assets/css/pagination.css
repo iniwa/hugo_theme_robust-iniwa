@@ -30,7 +30,7 @@
 .pagination > li > a {
     display: inline-block;
     width: 100%;
-    padding: 0;
+    padding: 6px 0;
     text-align: center;
 
     color: var(--color-text);

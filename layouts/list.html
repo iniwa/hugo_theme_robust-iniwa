@@ -54,7 +54,7 @@
   </div>
 </div>
 
-<nav class="paging">
+<nav class="paging" aria-label="{{ T "paginationLabel" | default "Pagination" }}">
   {{ partial "pagination.html" . }}
 </nav>
 {{ end }}
