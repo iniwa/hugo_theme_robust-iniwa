@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -13,7 +14,7 @@ const pages = [
 	['posts/alpha', { date: '2025-01-05', tags: ['sample'], thumbnail: 'hero.jpg', image: 'other.jpg' }],
 	['posts/bravo', { date: '2025-01-04', tags: ['sample'], image: 'hero.jpg', title: 'Image "</script>" & title' }],
 	['posts/plain', { date: '2025-01-03', tags: ['sample'] }],
-	['posts/hidden', { date: '2025-01-02', sitemap: { disable: true } }],
+	['posts/hidden', { date: '2025-01-02', sitemap: { disable: true }, no_ads: true }],
 	['posts/nested/child', { date: '2025-01-01' }],
 	['notes/static', { date: '2024-12-31', image: 'images/static.jpg' }],
 ];
@@ -26,11 +27,11 @@ function write(path, content) {
 	writeFileSync(path, content);
 }
 
-function writePage(path, params) {
-	write(join(site, 'content', path, 'index.md'), JSON.stringify({ title: path, ...params }) + '\n\nTest content.\n');
+function writePage(path, params, body = 'Test content.') {
+	write(join(site, 'content', path, 'index.md'), JSON.stringify({ title: path, ...params }) + '\n\n' + body + '\n');
 }
 
-function build(overrides = {}, expectFailure = false) {
+function build(overrides = {}, expectFailure = false, environment = 'production') {
 	const destination = join(work, `build-${++builds}`);
 	const config = {
 		baseURL,
@@ -48,7 +49,7 @@ function build(overrides = {}, expectFailure = false) {
 	write(configPath, JSON.stringify(config));
 	const result = spawnSync('hugo', [
 		'--source', site, '--config', configPath, '--destination', destination,
-		'--cacheDir', join(work, 'cache'), '--noBuildLock', '--environment', 'production',
+		'--cacheDir', join(work, 'cache'), '--noBuildLock', '--environment', environment,
 	], { encoding: 'utf8', timeout: 60_000 });
 	assert.ifError(result.error);
 	const log = result.stdout + result.stderr;
@@ -58,7 +59,7 @@ function build(overrides = {}, expectFailure = false) {
 	}
 	assert.equal(result.status, 0, log);
 	return {
-		read: (path) => readFileSync(join(destination, path), 'utf8'),
+		read: (path, encoding = 'utf8') => readFileSync(join(destination, path), encoding),
 		exists: (path) => existsSync(join(destination, path)),
 	};
 }
@@ -110,6 +111,15 @@ describe('theme metadata rendered by Hugo Extended', () => {
 			copyFileSync(join(themeRoot, 'static/images/default.jpg'), join(site, path));
 		}
 		write(join(site, 'static/images/custom.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+		writePage(...pages[2], [
+			'[Relative](guide/?a=1&b=2 "Relative guide")',
+			'[Mail](mailto:editor@example.org)',
+			'[HTTPS](HTTPS://example.org/reference)',
+			'[Protocol-relative](//example.org/reference)',
+			'[Relative HTTP guide](http-guide/)',
+			'[Shop](https://www.amazon.co.jp/books)',
+			'[Reference](https://example.org/books?store=amazon.co.jp)',
+		].join('\n\n'));
 		output = build();
 	});
 	after(() => {
@@ -117,6 +127,74 @@ describe('theme metadata rendered by Hugo Extended', () => {
 		const location = relative(tmpdir(), work);
 		assert.ok(!isAbsolute(location) && !location.startsWith('..') && basename(work).startsWith('robust-iniwa-metadata-'));
 		rmSync(work, { recursive: true, force: true });
+	});
+
+	it('keeps internal and mail links intact and classifies web links by hostname', () => {
+		const html = output.read('posts/plain/index.html');
+		const attrs = (href, key) => attribute(html, 'a', 'href', href, key);
+		assert.equal(attrs('guide/?a=1&b=2', 'title'), 'Relative guide');
+		assert.equal(attrs('guide/?a=1&b=2', 'target'), undefined);
+		assert.equal(attrs('mailto:editor@example.org', 'target'), undefined);
+		assert.equal(attrs('http-guide/', 'target'), undefined);
+		assert.equal(attrs('//example.org/reference', 'rel'), 'noopener');
+		assert.equal(attrs('HTTPS://example.org/reference', 'target'), '_blank');
+		assert.equal(attrs('HTTPS://example.org/reference', 'rel'), 'noopener');
+		assert.equal(attrs('https://www.amazon.co.jp/books', 'rel'), 'sponsored noopener');
+		assert.equal(attrs('https://example.org/books?store=amazon.co.jp', 'rel'), 'noopener');
+	});
+
+	it('publishes the Hugo Pipes CSS bundle with matching SHA-384 and crossorigin', () => {
+		const html = output.read('index.html');
+		const href = attribute(html, 'link', 'crossorigin', 'anonymous', 'href');
+		assert.match(href, /^\/css\/robust\.min\.[a-f0-9]{96}\.css$/u);
+		const hash = createHash('sha384').update(output.read(href.slice(1), null)).digest('base64');
+		assert.equal(attribute(html, 'link', 'href', href, 'integrity'), 'sha384-' + hash);
+	});
+
+	it('loads Memos dependencies only when configured and publishes the script below baseURL', () => {
+		assert.doesNotMatch(output.read('index.html'), /memos-sidebar|load-memos\.js|purify\.min\.js/u);
+		const configured = build({ baseURL: baseURL + 'blog/', params: { memos_url: 'https://memos.example.org/' } });
+		const html = configured.read('index.html');
+		assert.equal(attribute(html, 'div', 'id', 'memos-sidebar', 'data-url'), 'https://memos.example.org/');
+		assert.equal(attribute(html, 'script', 'src', '/blog/js/load-memos.js', 'src'), '/blog/js/load-memos.js');
+		assert.ok(configured.exists('js/load-memos.js'));
+		for (const [, src] of html.matchAll(/src="(https:\/\/cdn\.jsdelivr\.net\/npm\/(?:marked|dompurify)@[^"]+)"/gu)) {
+			assert.match(attribute(html, 'script', 'src', src, 'integrity'), /^sha384-[A-Za-z0-9+/]{64}$/u);
+			assert.equal(attribute(html, 'script', 'src', src, 'crossorigin'), 'anonymous');
+		}
+		assert.equal([...html.matchAll(/src="https:\/\/cdn\.jsdelivr\.net\/npm\/(?:marked|dompurify)@/gu)].length, 2);
+	});
+
+	it('keeps the AdSense loader gated by production, client configuration and no_ads', () => {
+		const loader = /pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/u;
+		const config = { params: { adsense_client_id: 'ca-pub-0000000000000000' } };
+		assert.doesNotMatch(output.read('index.html'), loader);
+		const configured = build(config);
+		const home = configured.read('index.html');
+		assert.match(home, loader);
+		assert.doesNotMatch(home, /<ins\b[^>]*adsbygoogle/u);
+		assert.doesNotMatch(configured.read('posts/hidden/index.html'), loader);
+		assert.doesNotMatch(build(config, false, 'development').read('index.html'), loader);
+	});
+
+	it('keeps the optional manual ad slot inert before its gate and rejects invalid active input', () => {
+		const shortcode = join(site, 'layouts/_shortcodes/ad-test.html');
+		const [path, params] = pages[0];
+		const config = { params: { adsense_client_id: 'ca-pub-0000000000000000' } };
+		const slot = /<ins\b[^>]*class="[^"]*\bad-slot\b/gu;
+		try {
+			writePage(path, params, '{{< ad-test >}}');
+			write(shortcode, '{{ partial "ad.html" (dict "page" .Page "slot" "42" "format" "rectangle") }}');
+			const html = build(config).read(path + '/index.html');
+			assert.equal([...html.matchAll(slot)].length, 1);
+			assert.equal(attribute(html, 'ins', 'data-ad-slot', '42', 'data-full-width-responsive'), 'true');
+			write(shortcode, '{{ partial "ad.html" (dict "page" .Page "slot" "42" "format" "unknown") }}');
+			assert.equal([...build().read(path + '/index.html').matchAll(slot)].length, 0);
+			assert.match(build(config, true), /ad\.html: format must be one of/u);
+		} finally {
+			writePage(path, params);
+			rmSync(shortcode, { force: true });
+		}
 	});
 
 	it('uses each pager URL without adding nested sections to the article collection', () => {

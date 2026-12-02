@@ -173,11 +173,11 @@ Hugo 0.146+ の lookup 構造に合わせ、通常のレイアウトは `layouts
 | `[mod]` | `layouts/_partials/single_json_ld.html` | `NewsArticle` → `BlogPosting`、`description`・`author` 等のフィールド整備、URL を `Permalink` に修正。`article-image.html` で画像解決を共有し、既定記事画像は `default_thumbnail` または同梱画像、publisher logo は `publisher_logo` / `author.thumbnail` 設定時のみ出力。文字列手組みの JSON を廃止し、`dict` を1回 `jsonify | safeJS` する構成に変更（タイトル・説明中の `</script>` や引用符・`&` でも script 境界が壊れない） |
 | `[mod]` | `layouts/_partials/taxonomy.html` | サイドバーのタクソノミーリンクを `BaseURL` の文字列連結から `ByCount` エントリの Page object ベースへ変更 |
 | `[mod]` | `layouts/_partials/categories.html` / `layouts/_partials/tags.html` / `layouts/_partials/archives.html` | `taxonomy.html` 呼び出しから不要になった `baseurl` を削除 |
-| `[new]` | `layouts/_markup/render-link.html` | 外部リンクを `target="_blank" rel="noopener"` で開く。Amazon/Rakuten 等のアフィリエイト系ドメインには `rel="sponsored"` を自動付与 |
+| `[new]` / `[mod]` | `layouts/_markup/render-link.html` | Opens HTTP(S) and scheme-relative web links in a new tab with `rel="noopener"`. Adds `sponsored` for known affiliate hostnames and their subdomains. Hugo escapes link destinations and titles. |
 | `[new]` | `layouts/_markup/render-image.html` | Markdown 画像を Page Resource / グローバル Resource から解決できる場合は `RelPermalink` を使用し、Hugo が画像メタデータを取得できる対応形式のみ実寸の `width` / `height` を出力。`loading`（既定 lazy）と `decoding="async"` を付与し、`eager_images` または Goldmark 属性で LCP 候補を eager に変更可能。テーマ管理属性との重複を避けつつ、`class` / `id` 等のその他の Goldmark 属性も保持 |
 | `[mod]` | `layouts/_shortcodes/img.html` | 既存の src / caption / href / class / w / h を維持し、名前付き `loading` は lazy/eager のみ受け付けて既定 lazy、`decoding="async"` を追加 |
 | `[new]` | `layouts/_partials/archives.html` | `archives` taxonomy をサイドバーに表示 |
-| `[new]` | `layouts/_partials/memos.html` | `Site.Params.memos_url` を設定すると Memos (セルフホスト) のメモをサイドバーに表示 |
+| `[new]` / `[mod]` | `layouts/_partials/memos.html` | Renders the Memos sidebar only when `memos_url` is configured. Pins Marked 18.3.0 and DOMPurify 3.5.0 with SHA-384 SRI, and resolves the local loader below `baseURL`. |
 | `[new]` | `layouts/_partials/umami.html` | `Site.Params.umami.website_id` を設定すると Umami Analytics スクリプトを挿入 |
 | `[new]` | `layouts/_partials/list-paginator.html` | home の `Site.RegularPages` と他の一覧の `RegularPages` を維持し、canonical と一覧本体で現在の pager を共有 |
 | `[new]` | `layouts/_partials/article-image.html` | OGP / JSON-LD 向けに thumbnail、image の順で Page Resources または絶対 URL を解決。未設定なら空を返し、呼び出し側の既定動作を維持 |
@@ -342,7 +342,7 @@ hugo server --environment development --watch --buildDrafts --buildFuture
 `hugo --environment production --printPathWarnings`を実行します。表示や操作に
 影響する場合は、該当する親サイトで`hugo server -D`を起動して確認します。
 
-canonical・sitemap・画像メタデータ・faviconの回帰確認は、Hugo ExtendedをPATHに置いて
+canonical・sitemap・画像メタデータ・favicon・Markdown リンク・CSS の SRI・Memos と広告の出力条件の回帰確認は、Hugo ExtendedをPATHに置いて
 `node --test scripts/theme-metadata.test.mjs`を実行します。テスト用サイトと生成物は
 一時ディレクトリに作成し、親サイトやそのサブモジュールには書き込みません。
 

@@ -1,17 +1,20 @@
-<!-- [new] Markdown リンクのレンダリングフック。外部リンクを target="_blank" rel="noopener" で開き、アフィリエイト系ドメインには rel="sponsored" を自動付与 -->
+{{/* [new] Markdown link render hook. [mod] Classify web links and affiliate links by the parsed hostname. */}}
 {{- $url := .Destination -}}
-{{- $isExternal := strings.HasPrefix $url "http" -}}
+{{- $parsed := try (urls.Parse $url) -}}
 {{- $rel := "" -}}
 {{- $target := "" -}}
-{{- if $isExternal -}}
-  {{- $target = "_blank" -}}
-  {{- $rel = "noopener" -}}
-  {{/* アフィリエイト系ドメインには sponsored を付与（Google ガイドライン準拠） */}}
-  {{- $sponsoredDomains := slice "amzn.to" "amazon.co.jp" "amazon.com" "a.r10.to" "rakuten.co.jp" "afl.rakuten" "e-earphone.jp" "valuecommerce" "a8.net" "linksynergy" -}}
-  {{- range $sponsoredDomains -}}
-    {{- if in $url . -}}
-      {{- $rel = "sponsored noopener" -}}
+{{- with $parsed.Value -}}
+  {{- $host := strings.TrimSuffix "." (lower .Hostname) -}}
+  {{- if and $host (in (slice "" "http" "https") (lower .Scheme)) -}}
+    {{- $target = "_blank" -}}
+    {{- $rel = "noopener" -}}
+    {{- $sponsoredDomains := slice "amzn.to" "amazon.co.jp" "amazon.com" "a.r10.to" "rakuten.co.jp" "e-earphone.jp" "valuecommerce.ne.jp" "valuecommerce.com" "a8.net" "linksynergy.com" -}}
+    {{- range $sponsoredDomains -}}
+      {{- if or (eq $host .) (strings.HasSuffix $host (print "." .)) -}}
+        {{- $rel = "sponsored noopener" -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
-<a href="{{ $url | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}{{ with $rel }} rel="{{ . }}"{{ end }}{{ with $target }} target="{{ . }}"{{ end }}>{{ .Text | safeHTML }}</a>
+<a href="{{ $url }}"{{ with .Title }} title="{{ . }}"{{ end }}{{ with $rel }} rel="{{ . }}"{{ end }}{{ with $target }} target="{{ . }}"{{ end }}>{{ .Text }}</a>
+{{- /* Keep inline whitespace at the call site. */ -}}
