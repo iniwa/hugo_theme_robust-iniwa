@@ -212,6 +212,9 @@ describe('theme metadata rendered by Hugo Extended', () => {
 			assert.equal(canonical(subsite.read(path + 'index.html')), baseURL + 'blog/' + path);
 		}
 		assert.equal(favicon(subsite.read('index.html')), '/blog/images/favicon.ico');
+		const tooltip = '/blog/js/tooltip.js';
+		assert.equal(attribute(subsite.read('index.html'), 'script', 'src', tooltip, 'src'), tooltip);
+		assert.ok(subsite.exists('js/tooltip.js'));
 	});
 
 	it('respects sitemap.disable while keeping the page itself available', () => {

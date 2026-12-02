@@ -135,6 +135,7 @@
       }, { passive: true });
     })();
     </script>
-    <script src="/js/tooltip.js" defer></script>
+    {{/* [mod] Keep the tooltip script below the configured baseURL path. */}}
+    <script src="{{ "js/tooltip.js" | relURL }}" defer></script>
   </body>
 </html>
